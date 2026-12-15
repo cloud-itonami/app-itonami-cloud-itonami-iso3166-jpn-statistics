@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-iso3166-jpn-statistics
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.jpnstatisticsreportingcompliance.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-iso3166-jpn-statistics")
+  (:iri-base "https://itonami.cloud/ns/jpn-statistics-reporting-compliance#")
+
+  (class :jpn-statistics-reporting-compliance/ReportingObligation
+    (:extends [:kotoba/Resource])
+    (:implements [:jpn-statistics-reporting-compliance/DomainGovernedArtifact])
+    (:primary-key :jpn-statistics-reporting-compliance/entityId)
+    (:required [:jpn-statistics-reporting-compliance/entityId :jpn-statistics-reporting-compliance/obligationCode :jpn-statistics-reporting-compliance/surveyName :jpn-statistics-reporting-compliance/frequency :jpn-statistics-reporting-compliance/deadline :jpn-statistics-reporting-compliance/isMandatory])
+    (:invariant "Every ReportingObligation must reference at least one StatisticsActProvision that is not amended.")
+    (:meaning "Legal authority source"))
+
+  (class :jpn-statistics-reporting-compliance/ComplianceOperator
+    (:extends [:kotoba/Resource])
+    (:implements [:jpn-statistics-reporting-compliance/DomainGovernedArtifact])
+    (:primary-key :jpn-statistics-reporting-compliance/entityId)
+    (:required [:jpn-statistics-reporting-compliance/entityId :jpn-statistics-reporting-compliance/operatorName :jpn-statistics-reporting-compliance/corporateNumber :jpn-statistics-reporting-compliance/registrationDate :jpn-statistics-reporting-compliance/activeObligationsCount])
+    (:invariant "A ComplianceGovernor may oversee at most one ComplianceOperator at a time to prevent conflict of interest.")
+    (:meaning "Independent oversight"))
+
+  (class :jpn-statistics-reporting-compliance/SurveySubmission
+    (:extends [:kotoba/Resource])
+    (:implements [:jpn-statistics-reporting-compliance/DomainGovernedArtifact])
+    (:primary-key :jpn-statistics-reporting-compliance/entityId)
+    (:required [:jpn-statistics-reporting-compliance/entityId :jpn-statistics-reporting-compliance/submissionId :jpn-statistics-reporting-compliance/submittedAt :jpn-statistics-reporting-compliance/dataVolume :jpn-statistics-reporting-compliance/isAccepted])
+    (:invariant "A SurveySubmission cannot be created unless its linked ReportingObligation is active and its deadline has not passed.")
+    (:meaning "Evidence of compliance"))
+
+  (class :jpn-statistics-reporting-compliance/ComplianceGovernor
+    (:extends [:kotoba/Resource])
+    (:implements [:jpn-statistics-reporting-compliance/DomainGovernedArtifact])
+    (:primary-key :jpn-statistics-reporting-compliance/entityId)
+    (:required [:jpn-statistics-reporting-compliance/entityId :jpn-statistics-reporting-compliance/governorId :jpn-statistics-reporting-compliance/appointmentDate :jpn-statistics-reporting-compliance/reviewCadence :jpn-statistics-reporting-compliance/isActive])
+    (:invariant "Once an AuditLedgerEntry is marked isVerified, its eventTimestamp and eventDescription must never be modified.")
+    (:meaning "Immutable compliance record"))
+
+  (class :jpn-statistics-reporting-compliance/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:jpn-statistics-reporting-compliance/DomainGovernedArtifact])
+    (:primary-key :jpn-statistics-reporting-compliance/entityId)
+    (:required [:jpn-statistics-reporting-compliance/entityId :jpn-statistics-reporting-compliance/entryId :jpn-statistics-reporting-compliance/eventTimestamp :jpn-statistics-reporting-compliance/eventDescription :jpn-statistics-reporting-compliance/isVerified])
+    (:invariant "A ComplianceOperator must have a valid corporateNumber before any ReportingObligation can be registered against it.")
+    (:meaning "Obligation bearer"))
+
+  (class :jpn-statistics-reporting-compliance/StatisticsActProvision
+    (:extends [:kotoba/Resource])
+    (:implements [:jpn-statistics-reporting-compliance/DomainGovernedArtifact])
+    (:primary-key :jpn-statistics-reporting-compliance/entityId)
+    (:required [:jpn-statistics-reporting-compliance/entityId :jpn-statistics-reporting-compliance/provisionNumber :jpn-statistics-reporting-compliance/provisionText :jpn-statistics-reporting-compliance/effectiveDate :jpn-statistics-reporting-compliance/isAmended])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "A specific provision within the Statistics Act (統計法) that governs reporting obligations."))
+
+  (relation :jpn-statistics-reporting-compliance/holdsObligation
+    (:from :jpn-statistics-reporting-compliance/ComplianceOperator)
+    (:to :jpn-statistics-reporting-compliance/ReportingObligation)
+    (:foreign-key :jpn-statistics-reporting-compliance/entityId))
+
+  (relation :jpn-statistics-reporting-compliance/fulfillsObligation
+    (:from :jpn-statistics-reporting-compliance/SurveySubmission)
+    (:to :jpn-statistics-reporting-compliance/ReportingObligation)
+    (:foreign-key :jpn-statistics-reporting-compliance/entityId))
+
+  (relation :jpn-statistics-reporting-compliance/overseesOperator
+    (:from :jpn-statistics-reporting-compliance/ComplianceGovernor)
+    (:to :jpn-statistics-reporting-compliance/ComplianceOperator)
+    (:foreign-key :jpn-statistics-reporting-compliance/entityId))
+
+  (relation :jpn-statistics-reporting-compliance/recordsEvent
+    (:from :jpn-statistics-reporting-compliance/AuditLedgerEntry)
+    (:to :jpn-statistics-reporting-compliance/ComplianceOperator)
+    (:foreign-key :jpn-statistics-reporting-compliance/entityId))
+
+  (relation :jpn-statistics-reporting-compliance/governsProvision
+    (:from :jpn-statistics-reporting-compliance/ReportingObligation)
+    (:to :jpn-statistics-reporting-compliance/StatisticsActProvision)
+    (:foreign-key :jpn-statistics-reporting-compliance/entityId))
+
+  (action :jpn-statistics-reporting-compliance/register-reporting-obligation
+    (:target :jpn-statistics-reporting-compliance/ReportingObligation)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Register a new designated statistical survey obligation for an operator."))
+
+  (action :jpn-statistics-reporting-compliance/submit-survey-data
+    (:target :jpn-statistics-reporting-compliance/SurveySubmission)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "File a statistical data submission in response to an active reporting obligation."))
+
+  (action :jpn-statistics-reporting-compliance/appoint-compliance-governor
+    (:target :jpn-statistics-reporting-compliance/ComplianceGovernor)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Assign an independent compliance governor to oversee an operator's reporting obligations."))
+
+  (action :jpn-statistics-reporting-compliance/record-audit-entry
+    (:target :jpn-statistics-reporting-compliance/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Append an immutable audit record documenting a compliance event."))
+
+  (action :jpn-statistics-reporting-compliance/verify-audit-entry
+    (:target :jpn-statistics-reporting-compliance/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Mark an existing audit ledger entry as independently verified."))
+
+)
